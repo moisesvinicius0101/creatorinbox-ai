@@ -1,1 +1,78 @@
-
+[
+  {
+    "msg_id": "msg_001",
+    "status": "processed",
+    "classification": {
+      "category": "OPPORTUNITY",
+      "confidence": 0.85
+    },
+    "extracted_offer": {
+      "is_valid": true,
+      "offer_amount": 2000.0,
+      "currency": "USD",
+      "platform": "Instagram",
+      "deliverables": null,
+      "deadline": "2027-01-15",
+      "missing_fields": []
+    },
+    "agent_response": {
+      "action": "reply_drafted",
+      "suggested_reply": "Hi! Thank you for reaching out. We'd love to explore this collaboration. Could you share the campaign brief and usage rights so we can confirm rates and next steps?"
+    },
+    "error": null
+  },
+  {
+    "msg_id": "msg_002",
+    "status": "processed",
+    "classification": {
+      "category": "SPAM",
+      "confidence": 0.9
+    },
+    "extracted_offer": null,
+    "agent_response": {
+      "action": "ignored",
+      "suggested_reply": null
+    },
+    "error": null
+  },
+  {
+    "msg_id": "msg_003",
+    "status": "processed",
+    "classification": {
+      "category": "OTHER",
+      "confidence": 0.7
+    },
+    "extracted_offer": null,
+    "agent_response": {
+      "action": "ignored",
+      "suggested_reply": null
+    },
+    "error": null
+  },
+  {
+    "msg_id": "msg_004",
+    "status": "processed",
+    "classification": {
+      "category": "OPPORTUNITY",
+      "confidence": 0.85
+    },
+    "extracted_offer": {
+      "is_valid": false,
+      "offer_amount": null,
+      "currency": null,
+      "platform": "Tiktok",
+      "deliverables": null,
+      "deadline": null,
+      "missing_fields": [
+        "offer_amount",
+        "currency",
+        "deadline"
+      ]
+    },
+    "agent_response": {
+      "action": "reply_drafted",
+      "suggested_reply": "Hi! Thank you for reaching out. We're interested. Could you confirm the budget, the currency, the campaign deadline?"
+    },
+    "error": null
+  }
+]

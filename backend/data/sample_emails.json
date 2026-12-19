@@ -1,0 +1,12 @@
+
+
+[
+  {"msg_id": "msg_001", "sender": "partnerships@brandco.example", "subject": "Collaboration offer",
+   "body": "Hello! We would like to collaborate with your creator. We offer $2,000 for two Instagram videos. The campaign deadline is January 15."},
+  {"msg_id": "msg_002", "sender": "promo@win-big.example", "subject": "URGENT: claim your prize",
+   "body": "Click here now to claim your gift card. Send a wire transfer fee to receive it."},
+  {"msg_id": "msg_003", "sender": "fan@mail.example", "subject": "Love your content",
+   "body": "Just wanted to say I love your videos. Keep it up!"},
+  {"msg_id": "msg_004", "sender": "hello@glowbrand.example", "subject": "Partnership idea",
+   "body": "We are a skincare brand and would love a partnership with your creator on TikTok."}
+]
