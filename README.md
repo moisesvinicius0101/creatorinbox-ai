@@ -327,3 +327,68 @@ What the competition requires us to deliver:
 ---
 
 *Built during OVO Hack 48 by team DealFlow AI.*
+
+## Local dashboard starter (proposed)
+
+The dashboard is a synthetic-data preview. It supports filtering, searching, editing drafts and local review. The process form calls the provisional `POST /process` contract. Confirm request and response fields with the backend owner before integration.
+
+### Run locally
+
+Use Node 22 and Python 3.12. From the repository root run
+
+```sh
+python3.12 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r devtools/requirements.lock.txt
+python -m uvicorn devtools.demo_api:app --reload --port 8000
+```
+
+In another terminal run
+
+```sh
+cd frontend
+npm ci
+npm run dev
+```
+
+Alternatively run `docker compose up --build` and open http://localhost:5173. The local API is a mock and does not call an LLM. Run `python -m unittest discover -s tests` with the mock dependencies installed and `npm run build` in frontend.
+
+### Deployment proposal
+
+Deploy `frontend` as a Vercel Vite project. Set `VITE_API_BASE` to the HTTPS origin of the FastAPI deployment, without a trailing slash. Deploy the real backend separately from `backend` after the owner implements it and confirms the Vercel entrypoint and dependency file. Configure API CORS to allow only the deployed frontend origin. Preview deployments need an explicit origin strategy. The mock is for local development only.
+
+Supabase is optional for the MVP. Add Auth and Postgres with per-user RLS only if persistent workspaces are needed. Keep service keys server-side. AWS adds operational work and is unnecessary for this proposed MVP unless event requirements or background processing justify it.
+
+### Security and mailbox integrations
+
+Use synthetic data for the hackathon. Gmail and Outlook integrations are deferred pending OAuth app registration, consent and scope review. Gmail restricted scopes can require verification and security assessment. Microsoft Graph delegated mail permissions should be requested incrementally. Validate OAuth state and PKCE, encrypt tokens server-side, support revocation, and enforce user authorization on every resource. Treat email and model output as untrusted. Keep credentials and email bodies out of logs. Human review is required and the app does not send mail.
+
+### Collaboration
+
+CI runs on pull requests and main pushes. Require passing checks and peer review in GitHub settings. See [PROJECT_MEMORY.md](PROJECT_MEMORY.md) for the current decisions and [PR_DRAFT.md](PR_DRAFT.md) for the proposed PR description.
+
+### Deployment runbook
+
+See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for Vercel configuration, optional Supabase setup and security checks. The production frontend defaults to a browser-only synthetic demo when VITE_API_BASE is unset. Run `npm test` in frontend for mock processing checks.
+
+### Dashboard features
+
+Open **Profile & settings** to edit local preferences, switch themes, or simulate email connections. Password recovery is available when Supabase Auth is configured. See [the deployment guide](docs/DEPLOYMENT.md) for configuration.
+
+Use **Mind map** beside the inbox view selector to explore filtered messages. **Ask AI** answers questions from the current session using local retrieval. **Generate AI reply** requests a draft through the configured processor. The default demo uses deterministic rules and never sends email.
+
+### Human safety tags
+
+Select a message and mark it **Suspicious** or **Not suspicious**. Tags update the current session’s dashboard, map and chat while preserving the original AI classification. Clear a tag to restore the original view. A false positive becomes Other until the team defines a richer correction workflow. Tags are not saved to the backend.
+
+### Check upstream
+
+Run `bash scripts/check-upstream.sh` to pull main into a separate temporary checkout and inspect new commits. Local dashboard files remain untouched. Review changes together before integrating them.
+
+The AI review graph connects original categories, messages and human overrides. Use **Reset to AI tag** to remove an override. **Remove from workspace** hides a message locally with undo and leaves the mailbox untouched. See [storage and deletion](docs/STORAGE_AND_DELETION.md) for capacity estimates and the proposed persistent design.
+
+### Workspace navigation
+
+Use the glass navigation bar at the bottom to open Overview, Inbox, Mind map or Settings. Search expands from the header icon. The space graph supports dragging, zooming, fitting, enlargement and category expansion.
+
+Inbox supports local stars, labels, snoozing and three deletion paths. Demo examples retain workspace metadata in browser storage. Mailbox trash is simulated. See [storage and deletion](docs/STORAGE_AND_DELETION.md) for details.
