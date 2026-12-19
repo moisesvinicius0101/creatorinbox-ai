@@ -1,0 +1,46 @@
+[
+  {
+    "id": "demo-1",
+    "sender": "Avery at Northstar Studio",
+    "subject": "Partnership inquiry for spring launch",
+    "received_at": "2026-12-18T16:30:00Z",
+    "category": "opportunity",
+    "risk": "low",
+    "summary": "A creative studio is requesting a partnership discussion.",
+    "offer": "Spring campaign collaboration; budget to be confirmed.",
+    "suggested_reply": "Hi Avery, thanks for reaching out. We'd love to learn more about the campaign scope, timeline and budget. Could you share a brief?"
+  },
+  {
+    "id": "demo-2",
+    "sender": "Jordan at Fieldwork Co.",
+    "subject": "Product review collaboration",
+    "received_at": "2026-12-18T15:15:00Z",
+    "category": "opportunity",
+    "risk": "medium",
+    "summary": "A product review offer needs budget clarification.",
+    "offer": "Review collaboration; compensation unspecified.",
+    "suggested_reply": "Hi Jordan, thank you for the invitation. Could you share the deliverables, timeline and proposed compensation?"
+  },
+  {
+    "id": "demo-3",
+    "sender": "Unknown sender",
+    "subject": "Urgent account verification",
+    "received_at": "2026-12-18T14:00:00Z",
+    "category": "suspicious",
+    "risk": "high",
+    "summary": "Unexpected urgency and a request for account verification.",
+    "suggested_reply": "",
+    "offer": null
+  },
+  {
+    "id": "demo-4",
+    "sender": "Community Digest",
+    "subject": "Weekly community newsletter",
+    "received_at": "2026-12-18T12:00:00Z",
+    "category": "other",
+    "risk": "low",
+    "summary": "A general newsletter with community updates.",
+    "suggested_reply": "",
+    "offer": null
+  }
+]
