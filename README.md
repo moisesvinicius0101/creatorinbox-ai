@@ -1,0 +1,329 @@
+
+
+# CreatorInbox AI
+
+**Team:** DealFlow AI
+**Event:** OVO Hack 48 (organized by OVO Talent), December 18–20, 2026
+**Track:** A — *Reply in 5 Minutes*
+
+An AI teammate for talent managers in the creator economy. It reads incoming brand emails, decides which ones are real business opportunities, extracts the deal details, and drafts a reply — so a manager can answer in minutes instead of sorting an inbox by hand.
+
+> **Status: work in progress.** This README describes what we are building and how the team works. Sections marked **(PROVISIONAL)** will be updated once we confirm details from the official Starter Kit.
+
+---
+
+## Table of contents
+
+1. [The problem](#1-the-problem)
+2. [What we are building](#2-what-we-are-building)
+3. [How it works](#3-how-it-works)
+4. [Example](#4-example)
+5. [Project structure](#5-project-structure)
+6. [Design decisions](#6-design-decisions)
+7. [Installation and running](#7-installation-and-running)
+8. [OVO Arena output](#8-ovo-arena-output)
+9. [Team and responsibilities](#9-team-and-responsibilities)
+10. [Team workflow (Git rules)](#10-team-workflow-git-rules)
+11. [Security rules](#11-security-rules)
+12. [Roadmap and status](#12-roadmap-and-status)
+13. [Submission checklist](#13-submission-checklist)
+
+---
+
+## 1. The problem
+
+Creators receive hundreds of emails from brands. Some are real business opportunities. Many are spam, scams, or irrelevant offers. Talent managers spend a lot of time:
+
+- sorting emails,
+- finding the real opportunities,
+- reading the offer details (budget, deliverables, deadline),
+- and writing replies.
+
+## 2. What we are building
+
+The hackathon offers three tracks. We chose **Track A — Reply in 5 Minutes**, which asks us to:
+
+- Classify incoming brand emails.
+- Extract important deal information.
+- Identify relevant opportunities.
+- Generate an appropriate email reply.
+
+**Our goal:** a working end-to-end workflow, from a raw email to a validated, structured result and a suggested reply, that a creator or talent manager could actually use.
+
+**What we are *not* building:** we do not send real emails, and we do not train models. The agent *drafts* replies for a human to review. (Sending emails is not part of the official requirements.)
+
+## 3. How it works
+
+Every email goes through the same linear pipeline:
+
+```
+ Email  ──►  Email Processor  ──►  Email Classifier  ──►  Offer Extractor  ──►  Reply Generator  ──►  Output Manager  ──►  JSON result
+              (clean text)         (SPAM / OPPORTUNITY     (amount, currency,    (draft a reply        (build the final
+                                    / OTHER + confidence)   platform, deadline)    that fits the         structured output)
+                                                                                   situation)
+```
+
+| Step | What it does | Who does the work |
+|---|---|---|
+| **Email Processor** | Receives the email and prepares the content: cleans HTML, trims, normalizes. | Plain Python |
+| **Email Classifier** | Decides if the email is `SPAM`, `OPPORTUNITY`, or `OTHER`, and how confident it is. | LLM |
+| **Offer Extractor** | Pulls out the commercial details (amount, currency, platform, deliverables, deadline) and **validates** them. | LLM + Pydantic + Python rules |
+| **Reply Generator** | Writes a reply that matches the situation: confirms interest if the offer is complete, or asks for the missing information. | LLM |
+| **Output Manager** | Assembles the final JSON in the exact format the competition requires. | Plain Python |
+
+### Routing rules
+
+- If the classifier's confidence is **low**, the email goes to `needs_review` (a human should look at it).
+- If the email is **not** an opportunity (spam or other), it is ignored and no reply is drafted.
+- If it **is** an opportunity, we extract the offer, validate it, and draft a reply.
+- If something fails on one email, that email returns an `error` result. **One bad email never crashes the whole batch.**
+
+## 4. Example
+
+**Incoming email:**
+
+> Hello! We would like to collaborate with your creator. We offer $2,000 for two Instagram videos. The campaign deadline is January 15.
+
+**Result (PROVISIONAL format — the final format comes from the Starter Kit):**
+
+```json
+{
+  "msg_id": "msg_001",
+  "status": "processed",
+  "classification": { "category": "OPPORTUNITY", "confidence": 0.95 },
+  "extracted_offer": {
+    "is_valid": true,
+    "offer_amount": 2000.0,
+    "currency": "USD",
+    "platform": "Instagram",
+    "deliverables": "2 Instagram videos",
+    "deadline": "2027-01-15"
+  },
+  "agent_response": {
+    "action": "reply_drafted",
+    "suggested_reply": "Hi there! Thank you for reaching out. We'd love to explore this collaboration and the January 15 timeline works well for us. Could you share a bit more about the campaign brief and usage rights so we can confirm rates and next steps?"
+  }
+}
+```
+
+## 5. Project structure
+
+```
+creatorinbox-ai/
+├── arena/
+│   └── answers.json          # Output generated by the agent for OVO Arena (required)
+├── backend/
+│   ├── app/
+│   │   ├── main.py           # FastAPI endpoints
+│   │   ├── schemas.py        # SHARED CONTRACT: all Pydantic models
+│   │   ├── llm.py            # The only file that talks to the LLM
+│   │   ├── pipeline.py       # Runs the steps in order
+│   │   └── services/
+│   │       ├── email_processor.py
+│   │       ├── classifier.py
+│   │       ├── offer_extractor.py
+│   │       ├── reply_generator.py
+│   │       └── output_manager.py
+│   ├── data/                 # Sample / starter-kit emails (synthetic only)
+│   ├── tests/
+│   ├── .env.example          # Template for environment variables (no real keys)
+│   └── requirements.txt
+├── frontend/                 # Minimal UI to demo the workflow
+├── .gitignore
+└── README.md
+```
+
+**Two files matter most:**
+
+- `schemas.py` — the contract between the backend and the AI layer. Both developers depend on it, so it only changes when both agree.
+- `llm.py` — the single point of contact with the LLM. Changing the LLM provider means changing this one file.
+
+## 6. Design decisions
+
+These are the decisions we made on purpose. They are written down so we can explain and defend them.
+
+1. **LLM only where language understanding is needed.** Classification, extraction, and reply writing use the LLM. Cleaning text, validating numbers/dates, and building the final JSON use deterministic Python. Python code is predictable; an LLM is not.
+2. **Never trust an LLM response blindly.** Every LLM answer is parsed and validated with Pydantic. If the JSON is invalid, we retry once with the error message, then fail in a controlled way.
+3. **Python makes the final decision on validity.** The LLM *suggests* extracted values; Python rules (amount > 0, known currency, deadline is a real future date) decide `is_valid`. The model is never allowed to invent missing values — missing data stays `null` and is listed in `missing_fields`.
+4. **Know when you don't know.** Low-confidence classifications are sent to `needs_review` instead of getting an automatic reply.
+5. **Isolated failures.** An error on one email returns an error result for that email only.
+6. **No unnecessary infrastructure.** No database, no queue, no microservices. A single FastAPI service is enough for the MVP. We add something only if the official requirements demand it.
+7. **Working product first, interface second.** The pipeline and a valid `arena/answers.json` come before any UI polish.
+
+## 7. Installation and running
+
+> **(PROVISIONAL)** The commands below describe the planned setup. They will be verified and updated as the code is written.
+
+### Requirements
+
+- Python 3.11 or newer
+- Git
+- An API key for the LLM provider the team uses (see `.env.example`)
+
+### Setup
+
+```bash
+# 1. Clone the repository
+git clone https://github.com/moisesvinicius0101/creatorinbox-ai.git
+cd creatorinbox-ai/backend
+
+# 2. Create and activate a virtual environment
+python -m venv .venv
+# Windows (PowerShell):
+.venv\Scripts\Activate.ps1
+# macOS / Linux:
+source .venv/bin/activate
+
+# 3. Install dependencies
+pip install -r requirements.txt
+
+# 4. Configure environment variables
+cp .env.example .env        # Windows: copy .env.example .env
+# Open .env and add your own API key. NEVER commit this file.
+```
+
+### Run the API
+
+```bash
+# from the backend/ folder
+uvicorn app.main:app --reload
+```
+
+Then open `http://127.0.0.1:8000/docs` to try the endpoints.
+
+### Planned endpoints
+
+| Method | Path | Purpose |
+|---|---|---|
+| `GET` | `/health` | Check the service is running |
+| `POST` | `/process` | Process one email and return the result |
+| `POST` | `/process/batch` | Process a list of emails |
+
+### Generate the OVO Arena output
+
+A script (planned name: `run_arena.py`) will read the official evaluation emails, run them through the pipeline, and write `arena/answers.json`. Exact instructions will be added here once the script exists.
+
+## 8. OVO Arena output
+
+The competition requires the agent-generated output at:
+
+```
+arena/answers.json
+```
+
+The exact format must follow the official **Starter Kit** README. OVO Arena accuracy contributes **up to 10 points** to the project score, so getting this format exactly right is a priority.
+
+**Plan:** produce a *valid* `answers.json` as early as possible (even with simple placeholder logic), then improve accuracy by measuring against the official evaluation data.
+
+## 9. Team and responsibilities
+
+| Developer | GitHub | Area | Main files |
+|---|---|---|---|
+| **Moises Vinicius** | [@moisesvinicius0101](https://github.com/moisesvinicius0101) | Backend, pipeline, API, Arena output | `main.py`, `pipeline.py`, `email_processor.py`, `output_manager.py`, `run_arena.py` |
+| **Damilola Samuel Adesina** | [@damilola002](https://github.com/damilola002) | AI layer | `llm.py`, `classifier.py`, `offer_extractor.py`, `reply_generator.py`, prompts |
+| **Both** | | Shared contract, test data, README, demo, submission | `schemas.py`, `data/`, `tests/` |
+
+*(The split is a starting point and can be adjusted. Frontend ownership will be decided later, based on who finishes first.)*
+
+### The contract between the two areas
+
+Function signatures are fixed so each person can work without waiting for the other:
+
+```python
+classify(email: EmailIn) -> Classification
+extract(email: EmailIn) -> ExtractedOffer
+generate(email: EmailIn, offer: ExtractedOffer) -> str
+```
+
+While the real AI functions are being written, the backend uses **fake versions** that return fixed data. When a real function is ready, it replaces the fake one with no other changes needed.
+
+### Damilola's tasks (AI layer)
+
+| # | Task | File | Done when |
+|---|---|---|---|
+| 1 | LLM client with `complete_json(system, user, schema)`: calls the LLM, validates with Pydantic, retries once on invalid JSON, raises `LLMError` if it still fails | `llm.py` | Returns a valid Pydantic object on a real call and fails cleanly on a bad response |
+| 2 | Classifier returning category + confidence | `classifier.py` | Correctly separates spam, scams, and real opportunities on sample emails |
+| 3 | Offer extractor | `offer_extractor.py` | Extracts amount, currency, platform, deliverables, deadline; uses `null` when missing; never invents values |
+| 4 | Reply generator | `reply_generator.py` | Confirms interest when the offer is complete; asks for missing fields when it is not |
+| 5 | Prompts tested on at least 10 emails | each service | Results reviewed and documented |
+
+### Moises's tasks (backend)
+
+| # | Task | File | Done when |
+|---|---|---|---|
+| 1 | Project skeleton with fake AI functions | `pipeline.py`, `main.py` | `/process` returns a full result end to end |
+| 2 | Email preparation | `email_processor.py` | Clean text from raw email |
+| 3 | Final output assembly | `output_manager.py` | Output matches the official format |
+| 4 | Arena script | `run_arena.py` | Generates a valid `arena/answers.json` |
+| 5 | Minimal frontend (after the pipeline works) | `frontend/` | A page that shows emails, category, extracted data, and the suggested reply |
+
+## 10. Team workflow (Git rules)
+
+There are two developers, so we keep it simple:
+
+- **`main` always works.** Nobody pushes directly to `main` after the initial commit.
+- **One branch per task**, named by the task: `feat/llm-client`, `feat/classifier`, `feat/pipeline`, `fix/json-parse`.
+- **Small, frequent Pull Requests.** The other developer reviews quickly (about 5 minutes) and approves.
+- **Clear commit messages:** `add classifier with confidence check`, not `update`.
+- **Each developer commits with their own GitHub account.** Pair programming must include a `Co-authored-by:` trailer in the commit message.
+- **`schemas.py` is shared.** Change it only after agreeing in the team chat.
+- Branches belong to the whole repository, not to a folder. You do not need to be inside `backend/` or `frontend/` to create one.
+
+Daily routine:
+
+```bash
+git checkout main && git pull          # always start up to date
+git checkout -b feat/your-task         # create your branch
+# ... work and commit ...
+git push -u origin feat/your-task      # then open a Pull Request on GitHub
+```
+
+## 11. Security rules
+
+This repository is **public**. Because of that:
+
+- **Never commit API keys or secrets.** Keys live only in your local `.env`, which is listed in `.gitignore`. `.env.example` shows variable names without values.
+- **Use synthetic data only.** Use the official Starter Kit data or public data. Do **not** include private messages, private emails, or phone numbers anywhere in the project.
+- Before every commit, run `git status` and check that no `.env` or private file appears.
+- If a key is ever committed by mistake, treat it as compromised: revoke it and create a new one.
+
+## 12. Roadmap and status
+
+- [ ] Read the official Starter Kit and confirm data formats
+- [ ] Confirm the final schema (`schemas.py`) with the Starter Kit
+- [ ] LLM provider chosen and API key tested
+- [ ] Pipeline running end to end with fake AI functions
+- [ ] Valid `arena/answers.json` generated (even if low accuracy)
+- [ ] Real classifier, extractor, and reply generator connected
+- [ ] Accuracy measured against the official evaluation data and prompts improved
+- [ ] Minimal frontend for the demo
+- [ ] README finalized with verified setup instructions
+- [ ] Demo video recorded (2–3 minutes)
+- [ ] Devpost page completed
+- [ ] Final submission
+
+## 13. Submission checklist
+
+What the competition requires us to deliver:
+
+- [ ] **Public GitHub repository** with a README that explains installation and running, plus important implementation decisions (this file)
+- [ ] **Demo video**, 2–3 minutes, public on YouTube or Vimeo, showing the problem, the working solution, and what comes next
+- [ ] **Devpost project page** explaining what we built, how we built it, which AI tools we used, and any reused code
+- [ ] **`arena/answers.json`** in the exact format from the Starter Kit
+
+## AI tools used
+
+> To be completed before submission. We keep this list updated during the event so nothing is forgotten.
+
+| Tool | How we used it |
+|---|---|
+| *(LLM provider for the agent)* | *To be filled in* |
+| *(Other AI tools used for coding or planning)* | *To be filled in* |
+
+## Reused code
+
+> To be completed before submission. Write "none" if nothing was reused.
+
+---
+
+*Built during OVO Hack 48 by team DealFlow AI.*
