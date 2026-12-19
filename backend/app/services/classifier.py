@@ -3,14 +3,19 @@
 import re
 
 from app.schemas import Category, Classification, EmailIn
+from app.services import llm
 
 SPAM = re.compile(r"gift card|wire transfer|crypto|click here|lottery|password|act now", re.I)
 OPPORTUNITY = re.compile(r"collaborat|partnership|sponsor|campaign|\$\s?\d", re.I)
 
 
 def classify(email: EmailIn) -> Classification:
-    """STUB with keyword rules so the pipeline runs.
-    TODO: replace the body with an LLM call via llm.complete_json(..., Classification)."""
+    """Classify with Adaption, or use local rules in demo mode."""
+    if llm.enabled():
+        return llm.complete_json(
+            "Classify as SPAM (suspicious or unsolicited scam), OPPORTUNITY (legitimate brand collaboration), or OTHER. Return category and confidence from 0 to 1.",
+            email, Classification,
+        )
     text = f"{email.subject or ''} {email.body}"
     if SPAM.search(text):
         return Classification(category=Category.SPAM, confidence=0.9)
