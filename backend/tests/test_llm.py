@@ -1,6 +1,7 @@
 import io
 import json
 import os
+import ssl
 import sys
 import unittest
 from pathlib import Path
@@ -15,7 +16,14 @@ from app.services import classifier, llm, offer_extractor
 
 class TestAdaption(unittest.TestCase):
     def setUp(self):
+        self.mode_patch = patch.dict(os.environ, {"AI_MODE": "auto"})
+        self.mode_patch.start()
+        self.addCleanup(self.mode_patch.stop)
         self.email = EmailIn(msg_id="synthetic", body="A brand collaboration offer")
+
+    def test_tls_verification_enabled(self):
+        self.assertEqual(llm.tls_context.verify_mode, ssl.CERT_REQUIRED)
+        self.assertTrue(llm.tls_context.check_hostname)
 
     @patch.dict(os.environ, {"ADAPTION_API_KEY": "test-credential"})
     def test_structured_response_and_private_header(self):
@@ -34,7 +42,7 @@ class TestAdaption(unittest.TestCase):
     def test_error_does_not_expose_provider_details(self):
         error = HTTPError(llm.ENDPOINT, 401, "test-credential", {}, None)
         with patch.object(llm, "open_provider", side_effect=error):
-            with self.assertRaisesRegex(RuntimeError, "^Adaption request failed or returned invalid structured output$"):
+            with self.assertRaisesRegex(RuntimeError, "^Adaption authorization failed"):
                 llm.complete_json("classify", self.email, Classification)
 
     @patch.dict(os.environ, {"ADAPTION_API_KEY": "test-credential"})
@@ -44,7 +52,13 @@ class TestAdaption(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 llm.complete_json("classify", self.email, Classification)
 
-    @patch.dict(os.environ, {"ADAPTION_API_KEY": ""})
+    @patch.dict(os.environ, {"AI_MODE": "demo", "ADAPTION_API_KEY": "test-credential"})
+    def test_demo_mode_never_calls_provider(self):
+        with patch.object(llm, "open_provider") as call:
+            self.assertEqual(classifier.classify(self.email).category.value, "OPPORTUNITY")
+        call.assert_not_called()
+
+    @patch.dict(os.environ, {"AI_MODE": "auto", "ADAPTION_API_KEY": ""})
     def test_offline_rules(self):
         self.assertFalse(llm.enabled())
         self.assertEqual(classifier.classify(self.email).category.value, "OPPORTUNITY")

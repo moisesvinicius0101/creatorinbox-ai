@@ -57,9 +57,10 @@ OVO Hack 48, Track A — Reply in 5 Minutes. CreatorInbox AI sorts brand emails,
 ## Future idea
 - Consider scheduled inbox scans after mailbox OAuth, durable jobs, deduplication, opt-in schedules and rate limits are in place. Keep reply sending human-controlled.
 
-## Adaption integration
-- Reviewed main f6c288e (PR #12). AI integration lives on feat/adaption-ai.
-- Added server-side Adaption Responses calls for classification and offer extraction, with Pydantic validation and existing deterministic offer validation. No key uses local demo rules.
-- Added mocked provider, error-redaction and offline tests. Eight backend tests passed.
-- Live synthetic test returned HTTP 401. Verify the Adaption API key and organization access before using live inference. No credentials were recorded.
-- Wait for Moises to review the AI PR. Confirm model availability and run a live synthetic test after fixing authorization.
+## Adaption integration and demo
+- Main reviewed at f6c288e. PR #12 supplies the FastAPI pipeline and schemas.
+- PR #13 on feat/adaption-ai adds server-side Adaption classification and extraction, deterministic offer validation and offline rules.
+- Fixed Python TLS trust by adding certifi roots without disabling verification. A live synthetic offer passed classification, extraction and draft generation. Provider responses can take over a minute.
+- Added explicit demo mode, safe provider diagnostics, dashboard mode indicator and local demo launcher. Run `bash scripts/demo-local.sh` for the offline demo. See docs/LOCAL_DEMO.md.
+- Backend and frontend tests and build passed. Three synthetic cases passed through the frontend proxy.
+- Wait for Moises's review before merging PR #13. Gmail and Outlook OAuth remain unimplemented. Review data handling and provider requirements before connecting real mailboxes.

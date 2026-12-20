@@ -4,6 +4,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.pipeline import process_email
+from app.services import llm
 from app.schemas import EmailIn, EmailResult
 
 app = FastAPI(title="CreatorInbox AI")
@@ -15,6 +16,11 @@ app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], all
 @app.get("/health")
 def health():
     return {"ok": True}
+
+
+@app.get("/capabilities")
+def capabilities():
+    return {"processing_mode": llm.mode()}
 
 
 @app.post("/process", response_model=EmailResult)

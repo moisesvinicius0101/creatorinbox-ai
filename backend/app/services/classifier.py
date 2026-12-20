@@ -13,7 +13,7 @@ def classify(email: EmailIn) -> Classification:
     """Classify with Adaption, or use local rules in demo mode."""
     if llm.enabled():
         return llm.complete_json(
-            "Classify as SPAM (suspicious or unsolicited scam), OPPORTUNITY (legitimate brand collaboration), or OTHER. Return category and confidence from 0 to 1.",
+            "Classify as SPAM only when there are clear scam or phishing signals, such as requests for passwords or gift cards. Use OPPORTUNITY for brand collaboration offers, including unsolicited or incomplete offers. Use OTHER for unrelated messages. Return category and confidence from 0 to 1.",
             email, Classification,
         )
     text = f"{email.subject or ''} {email.body}"

@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client'
 import './style.css'
 import './workspace.css'
 import demoMessages from './demo.json'
-import { processEmail as requestProcessing } from './processing'
+import { getProcessingMode, processEmail as requestProcessing } from './processing'
 import { ProfileSettings, loadPreferences } from './ProfileSettings'
 import { AssistantPanel } from './AssistantPanel'
 import { authClient } from './auth'
@@ -38,6 +38,8 @@ function App() {
   const [query, setQuery] = useState('')
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null)
   const [error, setError] = useState('')
+  const [processingMode, setProcessingMode] = useState<'demo' | 'adaption' | 'unavailable' | 'checking'>('checking')
+  useEffect(() => { void getProcessingMode().then(setProcessingMode) }, [])
   const [loading, setLoading] = useState(false)
   const [generating, setGenerating] = useState(false)
   const [sender, setSender] = useState('')
@@ -87,7 +89,7 @@ function App() {
       }
       setMessages(old => [message, ...old]); setSelected(id); setMode('all'); setQuery('')
       setSender(''); setSubject(''); setBody('')
-    } catch { setError('Processing failed or needs review. Check the processing service.') }
+    } catch (err) { setError(err instanceof Error ? err.message : 'Processing failed. Check the processing service.') }
     finally { setLoading(false) }
   }
   async function generateReply(message: Message) {
@@ -97,7 +99,7 @@ function App() {
       const reply = result.agent_response?.suggested_reply
       if (result.classification.category !== 'OPPORTUNITY' || !reply?.trim()) throw new Error('No reply')
       setW(old => ({ ...old, drafts: { ...old.drafts, [message.id]: reply }, reviewed: { ...old.reviewed, [message.id]: false } }))
-    } catch { setError('Unable to generate a reply. Check the processing service.') }
+    } catch (err) { setError(err instanceof Error ? err.message : 'Unable to generate a reply.') }
     finally { setGenerating(false) }
   }
   function remove(id: string) { setW(old => ({ ...old, removed: [...new Set([...old.removed, id])] })) }
@@ -129,6 +131,7 @@ function App() {
   return <div className="app-frame">
     <header className="app-header">
       <div className="app-brand"><span className="brand-placeholder" aria-label="Temporary logo">CI</span><div>CreatorInbox<small>AI workspace</small></div></div>
+      <span className="processing-status" role="status">{processingMode === 'demo' ? 'Demo rules' : processingMode === 'adaption' ? 'Adaption configured' : processingMode === 'checking' ? 'Checking service…' : 'API unavailable'}</span>
       <SearchExpand query={query} onChange={setQuery} onOpen={() => { setPage('inbox'); setMode('all') }}/>
     </header>
     <main className="app-main">
