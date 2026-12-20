@@ -1,7 +1,9 @@
 
+import os
 import sys
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
@@ -14,6 +16,11 @@ def run(body, subject="test"):
 
 
 class TestPipeline(unittest.TestCase):
+    def setUp(self):
+        self.mode_patch = patch.dict(os.environ, {"AI_MODE": "demo"})
+        self.mode_patch.start()
+        self.addCleanup(self.mode_patch.stop)
+
     def test_spam_is_ignored(self):
         r = run("Click here to claim your gift card")
         self.assertEqual(r.agent_response.action, "ignored")

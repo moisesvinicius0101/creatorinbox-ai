@@ -9,4 +9,5 @@ export type Message = {
   offer: string | null
   suggested_reply: string
   body?: string
+  review_reason?: string
 }

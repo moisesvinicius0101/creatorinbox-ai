@@ -1,9 +1,10 @@
-import React, { lazy, Suspense, useEffect, useMemo, useState } from 'react'
+import React, { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import './style.css'
 import './workspace.css'
 import demoMessages from './demo.json'
-import { processEmail as requestProcessing } from './processing'
+import demoScenarios from './demoScenarios.json'
+import { getProcessingMode, processEmail as requestProcessing } from './processing'
 import { ProfileSettings, loadPreferences } from './ProfileSettings'
 import { AssistantPanel } from './AssistantPanel'
 import { authClient } from './auth'
@@ -14,6 +15,7 @@ import { WorkspaceNav, type Page } from './WorkspaceNav'
 import { SearchExpand } from './SearchExpand'
 import { ConfirmAction, WorkspaceSkeleton, type Confirmation } from './ConfirmAction'
 import { EmailDetail } from './EmailDetail'
+import { GmailSyncPanel, useGmailSync } from './GmailSync'
 import type { Message } from './types'
 
 const GraphCanvas = lazy(() => import('./GraphCanvas').then(module => ({ default: module.GraphCanvas })))
@@ -30,14 +32,38 @@ function App() {
     return () => subscription.unsubscribe()
   }, [])
   const [preferences, setPreferences] = useState(loadPreferences)
-  const [page, setPage] = useState<Page>('overview')
+  const [page, setPage] = useState<Page>(() => new URLSearchParams(window.location.search).get('mail') === 'connected' ? 'settings' : 'overview')
   const [w, setW] = useState(loadWorkspace)
   const [messages, setMessages] = useState<Message[]>(demoMessages)
+  const mergeGmail = useCallback((incoming: Message[]) => {
+    setMessages(old => {
+      const existing = new Set(old.map(m => m.id))
+      return [...incoming.filter(m => !existing.has(m.id)), ...old]
+    })
+  }, [])
+  const gmailSync = useGmailSync(mergeGmail, page)
+  useEffect(() => {
+    const clearGmail = () => {
+      setMessages(old => old.filter(m => !m.id.startsWith('gmail:')))
+      setW(old => {
+        const next = { ...old }
+        for (const field of ['tags', 'drafts', 'reviewed', 'starred', 'labels', 'snoozed'] as const) {
+          Object.assign(next, { [field]: Object.fromEntries(Object.entries(old[field]).filter(([id]) => !id.startsWith('gmail:'))) })
+        }
+        for (const field of ['removed', 'trashed', 'erased'] as const) next[field] = old[field].filter(id => !id.startsWith('gmail:'))
+        return next
+      })
+    }
+    window.addEventListener('gmail-disconnected', clearGmail)
+    return () => window.removeEventListener('gmail-disconnected', clearGmail)
+  }, [])
   const [selected, setSelected] = useState('demo-1')
   const [mode, setMode] = useState('all')
   const [query, setQuery] = useState('')
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null)
   const [error, setError] = useState('')
+  const [processingMode, setProcessingMode] = useState<'demo' | 'adaption' | 'unavailable' | 'checking'>('checking')
+  useEffect(() => { void getProcessingMode().then(setProcessingMode) }, [])
   const [loading, setLoading] = useState(false)
   const [generating, setGenerating] = useState(false)
   const [sender, setSender] = useState('')
@@ -82,12 +108,13 @@ function App() {
         id, sender, subject, body, received_at: new Date().toISOString(), category,
         risk: category === 'suspicious' ? 'high' : 'unknown',
         summary: 'Classification confidence: ' + Math.round(result.classification.confidence * 100) + '%',
+        review_reason: result.review_reason,
         offer: result.extracted_offer ? Object.entries(result.extracted_offer).filter(([, value]) => value != null && typeof value !== 'boolean').map(([key, value]) => key + ': ' + String(value)).join(' · ') : null,
         suggested_reply: result.agent_response?.suggested_reply || ''
       }
       setMessages(old => [message, ...old]); setSelected(id); setMode('all'); setQuery('')
       setSender(''); setSubject(''); setBody('')
-    } catch { setError('Processing failed or needs review. Check the processing service.') }
+    } catch (err) { setError(err instanceof Error ? err.message : 'Processing failed. Check the processing service.') }
     finally { setLoading(false) }
   }
   async function generateReply(message: Message) {
@@ -97,7 +124,7 @@ function App() {
       const reply = result.agent_response?.suggested_reply
       if (result.classification.category !== 'OPPORTUNITY' || !reply?.trim()) throw new Error('No reply')
       setW(old => ({ ...old, drafts: { ...old.drafts, [message.id]: reply }, reviewed: { ...old.reviewed, [message.id]: false } }))
-    } catch { setError('Unable to generate a reply. Check the processing service.') }
+    } catch (err) { setError(err instanceof Error ? err.message : 'Unable to generate a reply.') }
     finally { setGenerating(false) }
   }
   function remove(id: string) { setW(old => ({ ...old, removed: [...new Set([...old.removed, id])] })) }
@@ -129,6 +156,7 @@ function App() {
   return <div className="app-frame">
     <header className="app-header">
       <div className="app-brand"><span className="brand-placeholder" aria-label="Temporary logo">CI</span><div>CreatorInbox<small>AI workspace</small></div></div>
+      <span className="processing-status" role="status">{processingMode === 'demo' ? 'Demo rules' : processingMode === 'adaption' ? 'Adaption configured' : processingMode === 'checking' ? 'Checking service…' : 'API unavailable'}</span>
       <SearchExpand query={query} onChange={setQuery} onOpen={() => { setPage('inbox'); setMode('all') }}/>
     </header>
     <main className="app-main">
@@ -146,6 +174,7 @@ function App() {
           <div className="overview-links"><button className="primary" onClick={() => openInbox()}>Open inbox</button><button className="secondary" onClick={() => navigate('graph')}>Explore mind map</button></div>
         </>}
         {page === 'inbox' && <>
+          <GmailSyncPanel sync={gmailSync} openSettings={() => navigate('settings')}/>
           <div className="inbox-chips" aria-label="Mailbox folders">
             {[['all','Inbox'], ['category:opportunity','Opportunities'], ['category:suspicious','Suspicious'], ['starred','★ Starred'], ['snoozed','Snoozed'], ['removed','Removed'], ['trash','Demo trash']].map(([key, name]) =>
               <button key={key} className={mode === key ? 'chosen' : 'secondary'} onClick={() => { setMode(key); setQuery('') }}>{name}</button>)}
@@ -157,6 +186,12 @@ function App() {
             setW(old => ({ ...old, labelNames: [...old.labelNames, label] })); setNewLabel('')
           }}><input aria-label="New label name" placeholder="New label" maxLength={40} value={newLabel} onChange={e => setNewLabel(e.target.value)}/><button className="secondary" disabled={!newLabel.trim()}>Add label</button></form>
           <details className="compose"><summary>Process an email</summary><form onSubmit={processEmail}>
+            <div className="tag-actions" aria-label="Synthetic demo scenarios">
+              {demoScenarios.map(sample => <button type="button" className="secondary" key={sample.name}
+                onClick={() => { setSender(sample.sender); setSubject(sample.subject); setBody(sample.body) }}>
+                {sample.name}
+              </button>)}
+            </div>
             <label>Sender<input required maxLength={300} value={sender} onChange={e => setSender(e.target.value)}/></label>
             <label>Subject<input required maxLength={500} value={subject} onChange={e => setSubject(e.target.value)}/></label>
             <label>Email content<textarea required maxLength={20000} value={body} onChange={e => setBody(e.target.value)}/></label>

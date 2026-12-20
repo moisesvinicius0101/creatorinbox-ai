@@ -1,0 +1,26 @@
+[
+  {
+    "name": "Brand sponsorship",
+    "sender": "partnerships@example.com",
+    "subject": "Instagram sponsorship proposal",
+    "body": "Hello! We would like to sponsor two Instagram videos for $2,000. The campaign deadline is December 30. Please share your availability."
+  },
+  {
+    "name": "Giveaway newsletter",
+    "sender": "news@example.com",
+    "subject": "Win a lifetime account",
+    "body": "Enter our giveaway for a chance to win a lifetime account. This is our weekly newsletter."
+  },
+  {
+    "name": "Suspicious request",
+    "sender": "security@example.com",
+    "subject": "Urgent account verification",
+    "body": "Click here and enter your password to keep your account active."
+  },
+  {
+    "name": "Incomplete partnership",
+    "sender": "creator-team@example.com",
+    "subject": "Creator collaboration",
+    "body": "Hi! We'd love to discuss a partnership for an upcoming campaign. Are you interested?"
+  }
+]

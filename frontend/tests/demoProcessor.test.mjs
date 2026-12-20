@@ -15,3 +15,9 @@ test('does not draft replies for suspicious messages or newsletters', () => {
     assert.equal(result.agent_response.suggested_reply, '')
   }
 })
+
+test('does not treat a giveaway as a creator sponsorship', () => {
+  const result = processDemo({ ...email, subject: 'Win a lifetime account', body: 'Enter our giveaway newsletter.' })
+  assert.equal(result.classification.category, 'OTHER')
+  assert.ok(result.review_reason)
+})

@@ -56,3 +56,35 @@ OVO Hack 48, Track A — Reply in 5 Minutes. CreatorInbox AI sorts brand emails,
 
 ## Future idea
 - Consider scheduled inbox scans after mailbox OAuth, durable jobs, deduplication, opt-in schedules and rate limits are in place. Keep reply sending human-controlled.
+
+## Adaption integration and demo
+- Main reviewed at f6c288e. PR #12 supplies the FastAPI pipeline and schemas.
+- PR #13 on feat/adaption-ai adds server-side Adaption classification and extraction, deterministic offer validation and offline rules.
+- Fixed Python TLS trust by adding certifi roots without disabling verification. A live synthetic offer passed classification, extraction and draft generation. Provider responses can take over a minute.
+- Added explicit demo mode, safe provider diagnostics, dashboard mode indicator and local demo launcher. Run `bash scripts/demo-local.sh` for the offline demo. See docs/LOCAL_DEMO.md.
+- Backend and frontend tests and build passed. Three synthetic cases passed through the frontend proxy.
+- Wait for Moises’s review before merging PR #13. Outlook OAuth remains unimplemented. Review data handling and provider requirements before connecting real mailboxes.
+
+## Local Gmail test
+- Pulled main at f6c288e. Google settings are present in the ignored backend environment file.
+- Added local-only Gmail OAuth with state and PKCE, in-memory sessions, read-only message metadata preview, and dashboard controls. No automatic Adaption transfer.
+- Thirteen backend tests, six frontend tests, build and local OAuth-start smoke test passed. Google consent and actual mailbox access still require the user.
+- See docs/GMAIL_LOCAL.md. Changes are local and unpushed. Public use requires authentication, durable encrypted token storage and Google verification review.
+
+## Local Gmail sync
+- Added manual sync and optional browser-driven checks about every 60 seconds.
+- Sync checks the latest 10 inbox messages, processes up to 3 per run with explicit Adaption consent, and deduplicates successful results in memory. Stop cancels after the current message.
+- No attachments, mailbox writes or persistent token storage. Reconnect after token expiry or backend restart. See docs/GMAIL_LOCAL.md.
+- Sixteen backend tests, six frontend tests and build passed. Tests use synthetic mail. Changes remain local and unpushed.
+
+## Review quality and demo
+- Refined classification guidance and added a safeguard for promotions without creator partnership intent. Review reasons are returned separately from the shared Arena contract.
+- Added plain-text message viewing, synthetic scenario buttons and docs/DEMO_RUNBOOK.md.
+- Twenty backend tests, seven frontend tests and build passed. A simulated new Gmail arrival was processed once on the next sync.
+- Live synthetic Adaption checks classified a giveaway as OTHER and a sponsorship as OPPORTUNITY. Real mailbox data was not sent in these checks.
+- Changes are prepared for review in PR #13. Do not merge before peer approval.
+
+## Review handoff
+- Pulled main at f6c288e on 2026-12-20. PR #13 is open and clean.
+- Prepared Gmail sync, review reasons and demo scenarios for peer review.
+- Next: verify CI, obtain Moises’s approval, rehearse the demo and verify the official Arena submission format. Outlook and production hosting remain optional.

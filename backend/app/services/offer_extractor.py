@@ -4,6 +4,7 @@ import re
 from datetime import date
 
 from app.schemas import EmailIn, ExtractedOffer
+from app.services import llm
 
 ALLOWED_CURRENCIES = {"USD", "BRL", "EUR"}
 MONTHS = ["january", "february", "march", "april", "may", "june", "july",
@@ -11,8 +12,12 @@ MONTHS = ["january", "february", "march", "april", "may", "june", "july",
 
 
 def _extract_raw(email: EmailIn) -> ExtractedOffer:
-    """STUB with regex. TODO: replace with llm.complete_json(..., ExtractedOffer).
-    Keep validate() below: Python, not the LLM, decides if an offer is valid."""
+    """Extract stated facts only; validate() decides validity."""
+    if llm.enabled():
+        return llm.complete_json(
+            "Extract only explicitly stated offer facts. Use null for unknown fields. Currency must be USD, BRL, EUR or null. Use ISO YYYY-MM-DD for deadline when unambiguous. Set is_valid false and missing_fields empty; Python validates the result.",
+            email, ExtractedOffer,
+        )
     text = f"{email.subject or ''} {email.body}"
     amount = re.search(r"\$\s?([\d,]+(?:\.\d+)?)", text)
     platform = re.search(r"instagram|tiktok|youtube", text, re.I)

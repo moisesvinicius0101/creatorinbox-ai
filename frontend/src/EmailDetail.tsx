@@ -45,8 +45,12 @@ export function EmailDetail({ message, original, workspace: w, update, generate,
         {w.snoozed[id] && <button type="button" className="secondary" onClick={() => update(old => { const snoozed = { ...old.snoozed }; delete snoozed[id]; return { ...old, snoozed } })}>Unsnooze</button>}
       </form>
     </details>
+    {message.body && <details className="detail-tools"><summary>Read message text</summary>
+      <pre className="message-body">{message.body}</pre>
+    </details>}
     <div className="block"><h3>AI review</h3>
       <p><strong>Original AI tag </strong><span className={'pill ' + original.category}>{categoryLabels[original.category] || original.category}</span></p>
+      {message.review_reason && <p className="review-reason">{message.review_reason}</p>}
       <h3 className="tag-heading">Human override</h3>
       <p className="muted">{w.tags[id] ? 'Human tag active. Original AI tag is preserved.' : 'Using the original AI tag.'}</p>
       <div className="tag-actions">
