@@ -28,7 +28,7 @@ class TestAdaption(unittest.TestCase):
     @patch.dict(os.environ, {"ADAPTION_API_KEY": "test-credential"})
     def test_structured_response_and_private_header(self):
         body = {"status": "completed", "output": [{"type": "message", "content": [
-            {"type": "output_text", "text": '{"category":"OPPORTUNITY","confidence":0.9}'}
+            {"type": "output_text", "text": '{"category":"OPPORTUNITY","confidence":0.9,"reason":"Brand partnership request."}'}
         ]}]}
         with patch.object(llm, "open_provider", return_value=io.BytesIO(json.dumps(body).encode())) as call:
             result = classifier.classify(self.email)

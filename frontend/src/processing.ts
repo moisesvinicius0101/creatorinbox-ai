@@ -10,6 +10,7 @@ export type ProcessResult = {
   extracted_offer: Record<string, unknown> | null
   agent_response: { suggested_reply?: string | null } | null
   error?: string | null
+  review_reason?: string
 }
 
 export async function getProcessingMode(): Promise<'demo' | 'adaption' | 'unavailable'> {
@@ -27,12 +28,13 @@ export async function processEmail(input: EmailInput): Promise<ProcessResult & {
   if (staticDemo) {
     result = processDemo(input)
   } else {
-    const response = await fetch(api ? api + '/process' : '/api/process', {
+    const response = await fetch(api ? api + '/review/process' : '/api/review/process', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(input), signal: AbortSignal.timeout(200000)
     })
     if (!response.ok) throw new Error('Processing failed')
-    result = await response.json() as ProcessResult
+    const data = await response.json() as { result: ProcessResult; review_reason?: string }
+    result = { ...data.result, review_reason: data.review_reason }
   }
   if (result.status === 'error') throw new Error(result.error || 'Processing failed')
   if (result.status !== 'processed' || !result.classification ||

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { authClient } from './auth'
+import { GmailConnection } from './GmailConnection'
 
 export type Preferences = { username: string; email: string; theme: 'light' | 'dark' | 'system'; demoOutlook: boolean; demoPersonal: boolean }
 export const defaultPreferences: Preferences = { username: 'Workspace owner', email: '', theme: 'system', demoOutlook: false, demoPersonal: false }
@@ -38,7 +39,8 @@ export function ProfileSettings({ preferences, onChange }: { preferences: Prefer
     </div>
     <div className="settings-card">
       <h2>Email services</h2>
-      <p className="muted">These connections are simulated for the demo. No mailbox is accessed.</p>
+      <GmailConnection/>
+      <p className="muted">Outlook and personal email below are simulated.</p>
       {([['Outlook', 'demoOutlook'], ['Personal email', 'demoPersonal']] as const).map(([name, key]) =>
         <div className="setting-row" key={key}>
           <div><strong>{name}</strong><small>{preferences[key] ? 'Demo connected' : 'Not connected'}</small></div>
